@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Empresa de Transporte de Contenedores Refrigerados</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #87CEEB; /* Fondo azul cielo */
+            position: relative; 
+            overflow-x: hidden; 
+        }
+        .snowflake { 
+            position: absolute; 
+            color: white; 
+            font-size: 20px; 
+            opacity: 0.7; /* Opacidad fija para efecto sutil */
+            pointer-events: none; 
+        }
+        .container { 
+            max-width: 800px; 
+            margin: auto; 
+            background: rgba(255, 255, 255, 0.9); 
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            position: relative; 
+            z-index: 1; 
+        }
+        h1, h2 { color: #0056b3; } /* Azul más oscuro para headers */
+        form { margin-bottom: 20px; }
+        label { display: block; margin-top: 20px; } /* Más espacio entre campos */
+        input, textarea { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 10px 15px; margin-top: 10px; background: #007bff; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        #camera { display: none; }
+        #photo { max-width: 100%; margin-top: 10px; border-radius: 4px; }
+        .record { border: 1px solid #ddd; padding: 10px; margin-top: 10px; border-radius: 4px; background: #f9f9f9; }
+        .record img { max-width: 200px; border-radius: 4px; }
+        .hidden { display: none; }
+        #fileInput { margin-left: 10px; }
+        .gallery { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+        .gallery img { width: 200px; height: 150px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .intro { background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .intro ul { margin: 10px 0; padding-left: 20px; }
+        #searchInput { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <!-- Copos de nieve estáticos -->
+    <div id="snowContainer"></div>
+
+    <div class="container">
+        <h1>Registro de Evidencia de Contenedores</h1>
+        
+        <!-- Login Section -->
+        <div id="login">
+            <label>Usuario: <input type="text" id="username"></label>
+            <label>Contraseña: <input type="password" id="password"></label>
+            <button onclick="login()">Iniciar Sesión</button>
+        </div>
+        
+        <!-- Main Form (hidden until login) -->
+        <div id="main" class="hidden">
+            <!-- Sección didáctica introductoria -->
+            <div class="intro">
+                <h2>¡Bienvenido a nuestra plataforma de inspección!</h2>
+                <p>Esta herramienta te ayuda a registrar inspecciones de contenedores refrigerados de manera eficiente y segura. Aprende sobre el proceso:</p>
+                <ul>
+                    <li><strong>¿Qué son los contenedores refrigerados?</strong> Son unidades especializadas para transportar alimentos, medicamentos y otros productos perecederos a temperaturas controladas.</li>
+                    <li><strong>Proceso de inspección:</strong> Registra el nombre del técnico, el serial del contenedor, observaciones y evidencia fotográfica para asegurar la calidad.</li>
+                    <li><strong>¿Por qué es importante?</strong> Mantiene la cadena de frío intacta, previniendo pérdidas y garantizando seguridad alimentaria.</li>
+                </ul>
+                <p>¡Explora la galería abajo y comienza a registrar!</p>
+            </div>
+
+            <!-- Galería de imágenes de contenedores -->
+            <h2>Galería de Contenedores</h2>
+            <div class="gallery">
+                <img src="https://images.unsplash.com/photo-1578662996442-48f60103fc96?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Contenedor refrigerado en puerto">
+                <img src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Interior de contenedor refrigerado">
+                <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" alt="Camión transportando contenedor">
+            </div>
+
+            <h2>Registro de Inspección</h2>
+            <form id="inspectionForm">
+                <label>Nombre del Técnico: <input type="text" id="technicianName" required></label>
+                <label>Serial del Contenedor: <input type="text" id="containerSerial" required></label>
+                <label>Observaciones: <textarea id="observations" rows="4" required></textarea></label>
+                <label>Evidencias (Foto):</label>
+                <button type="button" onclick="startCamera()">Tomar Foto</button>
+                <input type="file" id="fileInput" accept="image/*" onchange="loadFile(event)">
+                <video id="camera" autoplay></video>
+                <button type="button" onclick="capturePhoto()" id="captureBtn" class="hidden">Capturar Foto</button>
+                <img id="photo" class="hidden" alt="Foto capturada">
+                <button type="button" onclick="saveRecord()">Guardar Registro</button>
+            </form>
+            
+            <h2>Registros Guardados</h2>
+            <label>Buscar por Serial del Contenedor: <input type="text" id="searchInput" placeholder="Escribe el serial..." oninput="searchRecords()"></label>
+            <div id="recordsList"></div>
+        </div>
+    </div>
+
+    <script>
+        let stream;
+        let records = JSON.parse(localStorage.getItem('inspectionRecords')) || [];
+
+        // Lista de usuarios permitidos (incluyendo los nuevos invitados)
+        const allowedUsers = [
+            { username: 'Geremy Rodriguez', password: '12345' },
+            { username: 'Usuario2', password: '67890' }, // Ejemplo de usuario adicional
+            { username: 'Sharith Sandoval', password: '12345' },
+            { username: 'Andres perez', password: '12345' }
+        ];
+
+        // Función para generar copos de nieve estáticos
+        function createSnowflakes() {
+            const snowContainer = document.getElementById('snowContainer');
+            for (let i = 0; i < 20; i++) { // 20 copos estáticos
+                const snowflake = document.createElement('div');
+                snowflake.className = 'snowflake';
+                snowflake.textContent = '❄';
+                snowflake.style.left = Math.random() * 100 + 'vw';
+                snowflake.style.top = Math.random() * 100 + 'vh';
+                snowContainer.appendChild(snowflake);
+            }
+        }
+
+        createSnowflakes(); // Llamar al cargar la página
+
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const user = allowedUsers.find(u => u.username === username && u.password === password);
+            if (user) {
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('main').classList.remove('hidden');
+                displayRecords();
+            } else {
+                alert('Credenciales incorrectas');
+            }
+        }
+
+        function startCamera() {
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(s => {
+                    stream = s;
+                    document.getElementById('camera').srcObject = stream;
+                    document.getElementById('camera').classList.remove('hidden');
+                    document.getElementById('captureBtn').classList.remove('hidden');
+                })
+                .catch(err => alert('Error al acceder a la cámara: ' + err.message));
+        }
+
+        function capturePhoto() {
+            const canvas = document.createElement('canvas');
+            const video = document.getElementById('camera');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            const photoData = canvas.toDataURL('image/png');
+            document.getElementById('photo').src = photoData;
+            document.getElementById('photo').classList.remove('hidden');
+            stream.getTracks().forEach(track => track.stop());
+            document.getElementById('camera').classList.add('hidden');
+            document.getElementById('captureBtn').classList.add('hidden');
+        }
+
+        function loadFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('photo').src = e.target.result;
+                    document.getElementById('photo').classList.remove('hidden');
+                    // Ocultar cámara si estaba activa
+                    if (stream) {
+                        stream.getTracks().forEach(track => track.stop());
+                        document.getElementById('camera').classList.add('hidden');
+                        document.getElementById('captureBtn').classList.add('hidden');
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveRecord() {
+            const technicianName = document.getElementById('technicianName').value;
+            const containerSerial = document.getElementById('containerSerial').value;
+            const observations = document.getElementById('observations').value;
+            const photo = document.getElementById('photo').src;
+
+            if (!technicianName || !containerSerial || !observations || !photo) {
+                alert('Por favor, completa todos los campos y agrega una foto (tomada o subida).');
+                return;
+            }
+
+            const record = {
+                id: Date.now(),
+                technicianName,
+                containerSerial,
+                observations,
+                photo
+            };
+
+            records.push(record);
+            localStorage.setItem('inspectionRecords', JSON.stringify(records));
+            displayRecords();
+            document.getElementById('inspectionForm').reset();
+            document.getElementById('photo').classList.add('hidden');
+            alert('Registro guardado exitosamente.');
+        }
+
+        function displayRecords(filteredRecords = records) {
+            const list = document.getElementById('recordsList');
+            list.innerHTML = '';
+            if (filteredRecords.length === 0) {
+                list.innerHTML = '<p>No se encontraron registros con ese serial.</p>';
+                return;
+            }
+            filteredRecords.forEach(record => {
+                const div = document.createElement('div');
+                div.className = 'record';
+                div.innerHTML = `
+                    <p><strong>Técnico:</strong> ${record.technicianName}</p>
+                    <p><strong>Serial:</strong> ${record.containerSerial}</p>
+                    <p><strong>Observaciones:</strong> ${record.observations}</p>
+                    <img src="${record.photo}" alt="Evidencia">
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function searchRecords() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const filteredRecords = records.filter(record => record.containerSerial.toLowerCase().includes(query));
+            displayRecords(filteredRecords);
+        }
+    </script>
+</body>
+</html>
